@@ -48,6 +48,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      pull-requests: read # the policy documents' approvals (collect-documents)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,6 +78,16 @@ jobs:
             --out "$RUNNER_TEMP/out" > "$RUNNER_TEMP/compile.log" 2>&1 \
             || { echo "substrate compile failed"; exit 2; }
           "$RUNNER_TEMP/substrate" gate --baseline substrate-baseline-pr.json --current "$RUNNER_TEMP/out/ksi_results.json"
+      # The policy documents, as the live run reads them: a document whose
+      # front matter cites a control no document can verify fails the
+      # live run (sr-2.1, 2026-11-24 to 11-30), so it fails here first.
+      - name: Check the policy documents
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (umask 077 && printf '%s' "$GH_TOKEN" > "$RUNNER_TEMP/github.token")
+          "$RUNNER_TEMP/substrate" collect-documents --dir docs/policies --out "$RUNNER_TEMP/documents.json" \
+            --github-owner rookwright-test --github-repo substrate-self-test --github-token-path "$RUNNER_TEMP/github.token"
       # Before the apply: an inbound rule or an IAM principal with security
       # access that this change creates must be declared in this change
       # (substrate ADR 0032). Prints only names already in this
