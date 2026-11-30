@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SUBSTRATE_COMMIT: c3320a637d0e965c1892ed703b7c126ddf32e919
+  SUBSTRATE_COMMIT: 76699aeca4f61ee255f10a6a29674215b40dd92f
 
 jobs:
   remind:
