@@ -26,6 +26,13 @@ on:
   # the other schedules (drift at :17, control tasks at :00).
   schedule:
     - cron: "41 */6 * * *"
+  # GitHub fires the schedule above about once a day, often hours late
+  # (2026-11-30 to 12-02: 03:10 and 03:33 only). A Cloudflare Worker
+  # (substrate deploy/self-test-trigger, ADR 0053) starts this workflow on
+  # the same schedule instead; such a run is treated exactly as a
+  # scheduled one (its own queue, the schedule guard, the overlap check),
+  # and GitHub's schedule stays as a backup.
+  workflow_dispatch:
 
 permissions: {}
 
@@ -34,7 +41,7 @@ permissions: {}
 # (GitHub keeps one pending run per group), and cm-4.2 would then read
 # that cancelled run as the merge's verification.
 concurrency:
-  group: substrate-${{ github.ref }}${{ github.event_name == 'schedule' && '-scheduled' || '' }}
+  group: substrate-${{ github.ref }}${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '-scheduled' || '' }}
   cancel-in-progress: false
 
 env:
@@ -101,7 +108,7 @@ jobs:
   # share Okta's rate limit.
   schedule-guard:
     name: schedule-guard
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -141,7 +148,7 @@ jobs:
   verify-live:
     name: substrate-live
     needs: schedule-guard
-    if: always() && (github.event_name == 'push' || (github.event_name == 'schedule' && needs.schedule-guard.outputs.go == 'true'))
+    if: always() && (github.event_name == 'push' || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.schedule-guard.outputs.go == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -399,7 +406,7 @@ jobs:
       # merge's history stands, as it would without the schedule.
       - name: Check no merge's run overlapped this one
         id: overlap
-        if: always() && steps.live.outputs.admins == 'true' && github.event_name == 'schedule'
+        if: always() && steps.live.outputs.admins == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
