@@ -6,12 +6,12 @@ name: Drift drill
 #   1. open a [DRIFT DRILL] issue labelled incident, drift and
 #      drift-drill (substrate opens no 72-hour handling record for it,
 #      and doesn't count it as an ir-3 incident drill);
-#   2. change the drill log group's retention (drift_drill.tf) outside
+#   2. change the drill log group's `drill` tag (drift_drill.tf) outside
 #      Terraform;
 #   3. start the drift check, which must comment on that issue;
 #   4. check it reported only the drill's change: anything else is a
 #      real drift, so the issue becomes a real incident and this fails;
-#   5. put the retention back and confirm the drift check finds nothing;
+#   5. put the tag back and confirm the drift check finds nothing;
 #   6. close the issue.
 # On any failure the issue stays open, so the next drift check comments
 # there and the failure stays visible.
@@ -28,6 +28,7 @@ concurrency:
 
 env:
   LOG_GROUP: /substrate-self-test/drift-drill
+  LOG_GROUP_ARN: arn:aws:logs:us-east-2:632839731153:log-group:/substrate-self-test/drift-drill
   DRILL_ADDRESS: aws_cloudwatch_log_group.drift_drill
   AWS_REGION: us-east-2
 
@@ -57,7 +58,7 @@ jobs:
           gh label create drift --color B60205 --description "Live AWS differs from main" --force > /dev/null
           gh label create incident --color D93F0B --description "Tracked as a security incident" --force > /dev/null
           gh label create drift-drill --color FBCA04 --description "A drift drill: opens, checks and closes itself (substrate ADR 0056)" --force > /dev/null
-          body="$(printf 'A drift drill (substrate ADR 0056). This run changes the retention of the empty log group `%s` outside Terraform, starts the drift check, which must comment here, then puts it back and closes this issue. Nobody needs to do anything.\n\n[The drill run](%s)' "$LOG_GROUP" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")"
+          body="$(printf 'A drift drill (substrate ADR 0056). This run changes the `drill` tag of the empty log group `%s` outside Terraform, starts the drift check, which must comment here, then puts it back and closes this issue. Nobody needs to do anything.\n\n[The drill run](%s)' "$LOG_GROUP" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")"
           url="$(gh issue create --title "[DRIFT DRILL] $(date -u +%Y-%m-%d)" --label incident --label drift --label drift-drill --body "$body")"
           echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
 
@@ -70,7 +71,7 @@ jobs:
       - name: Make the drift
         id: drift
         run: |
-          aws logs put-retention-policy --log-group-name "$LOG_GROUP" --retention-in-days 400
+          aws logs tag-resource --resource-arn "$LOG_GROUP_ARN" --tags "drill=drill-$GITHUB_RUN_ID"
           echo "changed=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Run the drift check and wait for it
@@ -108,10 +109,10 @@ jobs:
             echo "real_drift=true" >> "$GITHUB_ENV"
           fi
 
-      - name: Put the retention back
+      - name: Put the tag back
         if: always() && steps.drift.outcome == 'success'
         run: |
-          aws logs put-retention-policy --log-group-name "$LOG_GROUP" --retention-in-days 365
+          aws logs tag-resource --resource-arn "$LOG_GROUP_ARN" --tags drill=baseline
           echo "restored=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
       - name: Confirm the drift check finds nothing
@@ -140,7 +141,7 @@ jobs:
         env:
           ISSUE: ${{ steps.issue.outputs.number }}
         run: |
-          gh issue close "$ISSUE" --comment "Drill complete: the drift check caught the change and commented here, the retention is back to 365 days, and a fresh drift check found nothing. Closed by the drill."
+          gh issue close "$ISSUE" --comment "Drill complete: the drift check caught the change and commented here, the tag is back to baseline, and a fresh drift check found nothing. Closed by the drill."
 
       - name: Leave the failure on the issue
         if: failure() && steps.issue.outputs.number != ''

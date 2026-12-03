@@ -1,6 +1,6 @@
 # The drift drill (si-7.7; substrate ADR 0056, approved 2026-12-03). On
 # the 1st and 15th, .github/workflows/drift-drill.yml opens a
-# [DRIFT DRILL] issue, changes this log group's retention outside
+# [DRIFT DRILL] issue, changes this log group's `drill` tag outside
 # Terraform, starts the drift check (which must catch it and comment on
 # that issue), puts it back, confirms the check finds nothing, and
 # closes the issue. The log group stays empty. The role can do exactly
@@ -8,11 +8,18 @@
 #
 # Not an SSM parameter (the first version, 2026-12-03): the drift
 # check's role may never read a parameter's value (drift.tf,
-# NoSecretValues), so its plan failed on one. Both retention periods
-# (365 normally, 400 in a drill) are at least a year.
+# NoSecretValues), so its plan failed on one.
+#
+# A tag, not the retention (the second version, 2026-12-03): substrate
+# counts logs:PutRetentionPolicy as managing audit logging (au-9.4), so
+# a role that can change retention, even on this one empty log group,
+# failed au-9.4. Tagging changes nothing about logging.
 resource "aws_cloudwatch_log_group" "drift_drill" {
   name              = "/substrate-self-test/drift-drill"
   retention_in_days = 365
+  tags = {
+    drill = "baseline"
+  }
 }
 
 resource "aws_iam_role" "drift_drill" {
@@ -35,14 +42,17 @@ resource "aws_iam_role" "drift_drill" {
 }
 
 resource "aws_iam_role_policy" "drift_drill" {
-  name = "change-the-drill-log-group"
+  name = "tag-the-drill-log-group"
   role = aws_iam_role.drift_drill.id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect   = "Allow"
-      Action   = ["logs:PutRetentionPolicy"]
-      Resource = "${aws_cloudwatch_log_group.drift_drill.arn}:*"
+      Effect = "Allow"
+      Action = ["logs:TagResource"]
+      Resource = [
+        aws_cloudwatch_log_group.drift_drill.arn,
+        "${aws_cloudwatch_log_group.drift_drill.arn}:*",
+      ]
     }]
   })
 }
