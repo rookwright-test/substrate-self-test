@@ -1,0 +1,149 @@
+name: Drift drill
+
+# The drift drill (si-7.7; substrate ADR 0056, approved 2026-12-03). It
+# shows the drift check still catches a change and records it on an
+# incident issue, with nobody's time needed:
+#   1. open a [DRIFT DRILL] issue labelled incident, drift and
+#      drift-drill (substrate opens no 72-hour handling record for it,
+#      and doesn't count it as an ir-3 incident drill);
+#   2. change the drill parameter (drift_drill.tf) outside Terraform;
+#   3. start the drift check, which must comment on that issue;
+#   4. check it reported only the drill's parameter: anything else is a
+#      real drift, so the issue becomes a real incident and this fails;
+#   5. put the value back and confirm the drift check finds nothing;
+#   6. close the issue.
+# On any failure the issue stays open, so the next drift check comments
+# there and the failure stays visible.
+on:
+  schedule:
+    - cron: "30 14 1,15 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: drift-drill
+  cancel-in-progress: false
+
+env:
+  PARAMETER: /substrate-self-test/drift-drill
+  DRILL_ADDRESS: aws_ssm_parameter.drift_drill
+  AWS_REGION: us-east-2
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      id-token: write
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check no drift issue is already open
+        run: |
+          open="$(gh issue list --label drift --state open --json number --jq 'length')"
+          if [ "$open" != "0" ]; then
+            echo "::error::A drift issue is already open. That's a real drift (or an earlier drill that failed); handle it first. No drill today."
+            exit 1
+          fi
+
+      - name: Open the drill's issue
+        id: issue
+        run: |
+          gh label create drift --color B60205 --description "Live AWS differs from main" --force > /dev/null
+          gh label create incident --color D93F0B --description "Tracked as a security incident" --force > /dev/null
+          gh label create drift-drill --color FBCA04 --description "A drift drill: opens, checks and closes itself (substrate ADR 0056)" --force > /dev/null
+          body="$(printf 'A drift drill (substrate ADR 0056). This run changes `%s` outside Terraform, starts the drift check, which must comment here, then puts the value back and closes this issue. Nobody needs to do anything.\n\n[The drill run](%s)' "$PARAMETER" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")"
+          url="$(gh issue create --title "[DRIFT DRILL] $(date -u +%Y-%m-%d)" --label incident --label drift --label drift-drill --body "$body")"
+          echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::632839731153:role/substrate-drift-drill
+          aws-region: us-east-2
+          role-session-name: drift-drill-${{ github.run_id }}
+
+      - name: Make the drift
+        id: drift
+        run: |
+          aws ssm put-parameter --name "$PARAMETER" --type String --overwrite --value "drill-$GITHUB_RUN_ID" > /dev/null
+          echo "changed=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Run the drift check and wait for it
+        env:
+          AFTER: ${{ steps.drift.outputs.changed }}
+        run: |
+          # Any drift-check run created after the change sees it, ours or
+          # a scheduled one; wait until one has completed.
+          gh workflow run drift-check.yml --ref main
+          for i in $(seq 1 90); do
+            done_id="$(gh run list --workflow drift-check.yml --limit 20 --json databaseId,createdAt,status --jq "[.[] | select(.createdAt >= \"$AFTER\" and .status == \"completed\")][0].databaseId // empty")"
+            if [ -n "$done_id" ]; then
+              echo "Drift check run $done_id completed."
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::No drift check completed within 45 minutes."
+          exit 1
+
+      - name: Check it caught only the drill's change
+        env:
+          ISSUE: ${{ steps.issue.outputs.number }}
+        run: |
+          comment="$(gh issue view "$ISSUE" --json comments --jq '[.comments[] | select(.body | startswith("The nightly drift check found"))] | last | .body // empty')"
+          if [ -z "$comment" ]; then
+            echo "::error::The drift check didn't comment on the drill's issue: it didn't catch the change."
+            exit 1
+          fi
+          others="$(printf '%s\n' "$comment" | grep '^- `' | grep -v "^- \`$DRILL_ADDRESS\`" || true)"
+          if [ -n "$others" ]; then
+            gh issue edit "$ISSUE" --remove-label drift-drill --title "Drift: live AWS differs from main"
+            gh issue comment "$ISSUE" --body "$(printf 'The drift check also found changes the drill didn'"'"'t make, so this is now a real drift incident:\n\n%s\n\nThe drill'"'"'s own parameter is being put back.' "$others")"
+            echo "::error::Real drift found besides the drill's change; the issue is now a real incident."
+            echo "real_drift=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Put the value back
+        if: always() && steps.drift.outcome == 'success'
+        run: |
+          aws ssm put-parameter --name "$PARAMETER" --type String --overwrite --value baseline > /dev/null
+          echo "restored=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      - name: Confirm the drift check finds nothing
+        if: env.real_drift != 'true'
+        run: |
+          gh workflow run drift-check.yml --ref main
+          for i in $(seq 1 90); do
+            run="$(gh run list --workflow drift-check.yml --limit 20 --json databaseId,createdAt,status --jq "[.[] | select(.createdAt >= \"$restored\" and .status == \"completed\")][0].databaseId // empty")"
+            if [ -n "$run" ]; then
+              report="$(gh run view "$run" --json jobs --jq '.jobs[] | select(.name == "report-drift") | .conclusion')"
+              check="$(gh run view "$run" --json jobs --jq '.jobs[] | select(.name == "check") | .conclusion')"
+              if [ "$check" = "success" ] && [ "$report" = "skipped" ]; then
+                echo "Drift check run $run found nothing."
+                exit 0
+              fi
+              echo "::error::Drift check run $run still found drift (check: $check, report: $report)."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::No drift check completed within 45 minutes of putting the value back."
+          exit 1
+
+      - name: Close the drill's issue
+        if: env.real_drift != 'true'
+        env:
+          ISSUE: ${{ steps.issue.outputs.number }}
+        run: |
+          gh issue close "$ISSUE" --comment "Drill complete: the drift check caught the change and commented here, the value is back to baseline, and a fresh drift check found nothing. Closed by the drill."
+
+      - name: Leave the failure on the issue
+        if: failure() && steps.issue.outputs.number != ''
+        env:
+          ISSUE: ${{ steps.issue.outputs.number }}
+        run: |
+          gh issue comment "$ISSUE" --body "The drill failed: see [its run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). This issue stays open until someone checks live AWS against main."
