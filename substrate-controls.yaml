@@ -96,6 +96,48 @@ tasks:
       - Record lessons learned and link the pull request for any change to the plan.
     evidence: A comment summarizing the quarter's incidents and their reporting, or saying there were none.
 
+  # FedRAMP continuous monitoring (substrate ADR 0055, approved
+  # 2026-12-03): kept with no control. Copied from substrate's
+  # docs/process-tasks/continuous-monitoring.yaml with the ids unchanged,
+  # since substrate links 14 CCM requirements to them.
+  - id: ongoing-certification-report
+    title: Ongoing Certification Report
+    route: scheduled
+    controls: []
+    owner: kernwill
+    signoff: [kernwill, elliskern]
+    every_days: 91
+    complete_within_days: 14
+    first_due: 2027-01-15
+    checklist:
+      - Write the report covering everything since the last one, in the same human-readable format as before.
+      - "Include high-level summaries of: changes to FedRAMP Certification Data; changes planned for at least the next 3 months; accepted vulnerabilities; transformative changes; updated recommendations or best practices for security, configuration and usage."
+      - Add an anonymized summary of the feedback, questions and answers about the last report.
+      - Check nothing in it is sensitive information that would likely harm the offering.
+      - Confirm the feedback channel for this report is open to all necessary parties.
+      - Send it to all necessary parties.
+      - Publish the target date of the next report with your public FedRAMP Certification Data.
+    evidence: The report attached, and a comment saying where it was sent or published and the next report's date.
+
+  - id: quarterly-review
+    title: Quarterly Review meeting
+    route: scheduled
+    controls: []
+    owner: kernwill
+    signoff: [kernwill, elliskern]
+    every_days: 91
+    complete_within_days: 10
+    first_due: 2027-01-18
+    checklist:
+      - Send all necessary parties a registration link or a calendar file for the meeting.
+      - Hold the meeting at least 3 business days and within 10 business days after the report, open to all necessary parties.
+      - Review the parts of the latest report that matter most to agencies, and add anything else useful to them.
+      - Invite third parties only if they have specific relevance.
+      - Check nothing sensitive that would likely harm the offering was disclosed.
+      - Share the recording or transcript with all necessary parties.
+      - Publish the target date of the next review with your public FedRAMP Certification Data.
+    evidence: The invite, the agenda or slides, and the recording or transcript link attached.
+
   # Event tasks: opened by the control-tasks workflow for each event, a
   # few hours after it, with the time counted from the event itself.
   # Issues name people by Okta user ID only, since this repository is
