@@ -6,11 +6,12 @@ name: Drift drill
 #   1. open a [DRIFT DRILL] issue labelled incident, drift and
 #      drift-drill (substrate opens no 72-hour handling record for it,
 #      and doesn't count it as an ir-3 incident drill);
-#   2. change the drill parameter (drift_drill.tf) outside Terraform;
+#   2. change the drill log group's retention (drift_drill.tf) outside
+#      Terraform;
 #   3. start the drift check, which must comment on that issue;
-#   4. check it reported only the drill's parameter: anything else is a
+#   4. check it reported only the drill's change: anything else is a
 #      real drift, so the issue becomes a real incident and this fails;
-#   5. put the value back and confirm the drift check finds nothing;
+#   5. put the retention back and confirm the drift check finds nothing;
 #   6. close the issue.
 # On any failure the issue stays open, so the next drift check comments
 # there and the failure stays visible.
@@ -26,8 +27,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PARAMETER: /substrate-self-test/drift-drill
-  DRILL_ADDRESS: aws_ssm_parameter.drift_drill
+  LOG_GROUP: /substrate-self-test/drift-drill
+  DRILL_ADDRESS: aws_cloudwatch_log_group.drift_drill
   AWS_REGION: us-east-2
 
 jobs:
@@ -56,7 +57,7 @@ jobs:
           gh label create drift --color B60205 --description "Live AWS differs from main" --force > /dev/null
           gh label create incident --color D93F0B --description "Tracked as a security incident" --force > /dev/null
           gh label create drift-drill --color FBCA04 --description "A drift drill: opens, checks and closes itself (substrate ADR 0056)" --force > /dev/null
-          body="$(printf 'A drift drill (substrate ADR 0056). This run changes `%s` outside Terraform, starts the drift check, which must comment here, then puts the value back and closes this issue. Nobody needs to do anything.\n\n[The drill run](%s)' "$PARAMETER" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")"
+          body="$(printf 'A drift drill (substrate ADR 0056). This run changes the retention of the empty log group `%s` outside Terraform, starts the drift check, which must comment here, then puts it back and closes this issue. Nobody needs to do anything.\n\n[The drill run](%s)' "$LOG_GROUP" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")"
           url="$(gh issue create --title "[DRIFT DRILL] $(date -u +%Y-%m-%d)" --label incident --label drift --label drift-drill --body "$body")"
           echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
 
@@ -69,7 +70,7 @@ jobs:
       - name: Make the drift
         id: drift
         run: |
-          aws ssm put-parameter --name "$PARAMETER" --type String --overwrite --value "drill-$GITHUB_RUN_ID" > /dev/null
+          aws logs put-retention-policy --log-group-name "$LOG_GROUP" --retention-in-days 400
           echo "changed=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Run the drift check and wait for it
@@ -102,15 +103,15 @@ jobs:
           others="$(printf '%s\n' "$comment" | grep '^- `' | grep -v "^- \`$DRILL_ADDRESS\`" || true)"
           if [ -n "$others" ]; then
             gh issue edit "$ISSUE" --remove-label drift-drill --title "Drift: live AWS differs from main"
-            gh issue comment "$ISSUE" --body "$(printf 'The drift check also found changes the drill didn'"'"'t make, so this is now a real drift incident:\n\n%s\n\nThe drill'"'"'s own parameter is being put back.' "$others")"
+            gh issue comment "$ISSUE" --body "$(printf 'The drift check also found changes the drill didn'"'"'t make, so this is now a real drift incident:\n\n%s\n\nThe drill'"'"'s own log group is being put back.' "$others")"
             echo "::error::Real drift found besides the drill's change; the issue is now a real incident."
             echo "real_drift=true" >> "$GITHUB_ENV"
           fi
 
-      - name: Put the value back
+      - name: Put the retention back
         if: always() && steps.drift.outcome == 'success'
         run: |
-          aws ssm put-parameter --name "$PARAMETER" --type String --overwrite --value baseline > /dev/null
+          aws logs put-retention-policy --log-group-name "$LOG_GROUP" --retention-in-days 365
           echo "restored=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
       - name: Confirm the drift check finds nothing
@@ -139,7 +140,7 @@ jobs:
         env:
           ISSUE: ${{ steps.issue.outputs.number }}
         run: |
-          gh issue close "$ISSUE" --comment "Drill complete: the drift check caught the change and commented here, the value is back to baseline, and a fresh drift check found nothing. Closed by the drill."
+          gh issue close "$ISSUE" --comment "Drill complete: the drift check caught the change and commented here, the retention is back to 365 days, and a fresh drift check found nothing. Closed by the drill."
 
       - name: Leave the failure on the issue
         if: failure() && steps.issue.outputs.number != ''
