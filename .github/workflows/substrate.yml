@@ -45,7 +45,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SUBSTRATE_COMMIT: 880fb6c9da05e92fc45a8977589348ba27218f14
+  SUBSTRATE_COMMIT: b2cb42a9a3ffb1fcd9bcb8ed9ea5090b47931bfa
 
 jobs:
   verify:
@@ -307,7 +307,7 @@ jobs:
           quiet "$RUNNER_TEMP/substrate" compile --source . --boundary substrate-boundary.yaml --parameters substrate-parameters.yaml \
             --okta-admin-checkpoint okta-admin-checkpoint.json --attestations attestations.yaml \
             --runtime "$t/runtime" --region-runtime "$t/runtime-us-west-2" --documents "$t/documents.json" --documents-root . --tls "$t/tls.json" \
-            --security-txt "$t/security_txt.json" --cmvp "$RUNNER_TEMP/cmvp/cmvp.json" --components "$t/components.json" --register substrate-controls.yaml --as-of "$(date -u +%Y-%m-%d)" --out "$t/out"
+            --security-txt "$t/security_txt.json" --cmvp "$RUNNER_TEMP/cmvp/cmvp.json" --components "$t/components.json" --register substrate-controls.yaml --requirement-decisions fedramp-decisions.yaml --as-of "$(date -u +%Y-%m-%d)" --out "$t/out"
           echo "compiled=true" >> "$GITHUB_OUTPUT"
           if [ -f "$t/review/audit-log-review.json" ]; then
             mkdir -p "$t/out/review" && cp "$t/review/"audit-log-review* "$t/out/review/"

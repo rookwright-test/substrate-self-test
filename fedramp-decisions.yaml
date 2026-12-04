@@ -1,0 +1,36 @@
+# Decisions on optional (MAY) FedRAMP requirements (substrate ADR 0057).
+# Each is recorded once: use or dont_use, by whom and when. Change one
+# through a reviewed pull request. Substrate's compile reads this file
+# with --requirement-decisions and shows each decision on the
+# requirement's page; requirements not listed show as not decided yet.
+decisions:
+  - requirement: CCM-OCR-RPS
+    decision: dont_use
+    decided_by: kernwill
+    decided_on: 2026-12-04
+    note: Confirms the continuous monitoring answer of 2026-12-02.
+  - requirement: CCM-QTR-SCR
+    decision: dont_use
+    decided_by: kernwill
+    decided_on: 2026-12-04
+    note: Confirms the continuous monitoring answer of 2026-12-02.
+  - requirement: CCM-QTR-SRR
+    decision: dont_use
+    decided_by: kernwill
+    decided_on: 2026-12-04
+    note: Confirms the continuous monitoring answer of 2026-12-02.
+  - requirement: SCN-CSO-ARI
+    decision: use
+    decided_by: kernwill
+    decided_on: 2026-12-04
+    note: Each change notice's checklist has an optional line for anything else relevant.
+  - requirement: SCN-CSO-EMG
+    decision: use
+    decided_by: kernwill
+    decided_on: 2026-12-04
+    note: A fix needed during an incident shouldn't wait 10 to 30 business days; the emergency change follow-up task sends every notice afterwards.
+  - requirement: SCN-CSO-NOM
+    decision: use
+    decided_by: kernwill
+    decided_on: 2026-12-04
+    note: Notices are emailed to agency customers, with a copy in the secure sharing location.

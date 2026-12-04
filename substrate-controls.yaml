@@ -138,6 +138,162 @@ tasks:
       - Publish the target date of the next review with your public FedRAMP Certification Data.
     evidence: The invite, the agenda or slides, and the recording or transcript link attached.
 
+  # FedRAMP change notices (substrate ADR 0055, approved 2026-12-04):
+  # kept with no control. Copied from substrate's
+  # docs/process-tasks/change-notices.yaml with the ids unchanged, since
+  # substrate links 16 SCN requirements to them. All but the records
+  # check open when someone reports the event from substrate's app.
+  # Example evaluations, one per change type, are in docs/change-records.
+  - id: change-evaluation
+    title: Evaluate a change
+    route: event
+    trigger: reported
+    report: A change is planned
+    controls: []
+    owner: kernwill
+    signoff: [kernwill, elliskern]
+    complete_within_hours: 120
+    checklist:
+      - Describe the change in a few sentences.
+      - "Is it a significant change? If not, write why and stop here."
+      - "Does it change the FedRAMP Certification class? If so, it needs a new assessment, not a change notice: write that and stop here."
+      - "Is it a routine recurring change? If so, send no notice (SCN-RTR-NNR): write why and stop here."
+      - "Is it a transformative change? If so, report Transformative change planned."
+      - "Otherwise it's an adaptive change: report Adaptive change finished once it's done."
+      - Write the type you decided, why, and your name, before the change starts.
+    evidence: The evaluation record (description, type, reason, who decided) in a comment or an attached file, kept with your change records.
+
+  - id: adaptive-change-notice
+    title: Adaptive change notice
+    route: event
+    trigger: reported
+    report: Adaptive change finished
+    controls: []
+    owner: kernwill
+    signoff: [kernwill, elliskern]
+    complete_within_hours: 240
+    checklist:
+      - "Write the notice with: Service Offering FedRAMP ID; assessor name (if any); related vulnerability (if any); change type and why; short description; reason for the change; customer impact, including changes to services and customer configuration responsibilities; plan and timeline, including verification of affected indicators; a copy of the business or security impact analysis; the approver's name and title."
+      - Add a summary of any new risks or vulnerabilities from the change.
+      - Optional (SCN-CSO-ARI) - add anything else relevant.
+      - Send it to all necessary parties by your documented method.
+      - Keep it with your change notice history in both forms, readable and JSON.
+    evidence: The notice in both forms attached, and proof it was sent (the sent email or the upload link).
+
+  - id: transformative-initial-plans
+    title: "Transformative change: initial plans"
+    route: event
+    trigger: reported
+    report: Transformative change planned
+    controls: []
+    owner: kernwill
+    signoff: [kernwill, elliskern]
+    complete_within_hours: 120
+    checklist:
+      - Write the notice with the 10 required items and a summary of the likely security impacts or changes in risk.
+      - Record the planned start date, at least 30 business days after the day you send this notice.
+      - Decide whether a third-party assessor should review the scope and impact (only if a security decision needs human validation), and write why.
+      - Send it to all necessary parties by your documented method.
+      - Keep it with your change notice history in both forms, readable and JSON.
+    evidence: The notice in both forms, proof it was sent, the planned start date and the assessor decision.
+
+  - id: transformative-final-plans
+    title: "Transformative change: final plans"
+    route: event
+    trigger: reported
+    report: Final plans ready
+    controls: []
+    owner: kernwill
+    signoff: [kernwill, elliskern]
+    complete_within_hours: 120
+    checklist:
+      - Update everything sent in the initial plans notice.
+      - Attach the third-party assessor's review, or write why none was needed.
+      - Confirm the change starts at least 10 business days after the day you send this notice.
+      - Send it to all necessary parties by your documented method.
+      - Keep it with your change notice history in both forms, readable and JSON.
+    evidence: The notice in both forms, proof it was sent, and the assessor's review or the reason there's none.
+
+  - id: transformative-after-finishing
+    title: "Transformative change: finished"
+    route: event
+    trigger: reported
+    report: Transformative change finished
+    controls: []
+    owner: kernwill
+    signoff: [kernwill, elliskern]
+    complete_within_hours: 120
+    checklist:
+      - Update everything sent in the earlier notices.
+      - Send it to all necessary parties by your documented method.
+      - Keep it with your change notice history in both forms, readable and JSON.
+    evidence: The notice in both forms, and proof it was sent.
+
+  - id: transformative-documentation
+    title: "Transformative change: documentation updated"
+    route: event
+    trigger: reported
+    report: Transformative change finished
+    controls: []
+    owner: kernwill
+    signoff: [kernwill, elliskern]
+    complete_within_hours: 720
+    checklist:
+      - Update the service documentation customers read, such as user guides and your marketplace listing, for the change.
+      - Or, if nothing needed updating, write how you decided that.
+    evidence: Links to the updated materials with the date they were published, or the reason none changed.
+
+  - id: transformative-after-verification
+    title: "Transformative change: verified"
+    route: event
+    trigger: reported
+    report: Verification of the change complete
+    controls: []
+    owner: kernwill
+    signoff: [kernwill, elliskern]
+    complete_within_hours: 120
+    checklist:
+      - Update everything sent in the earlier notices.
+      - Add a summary of any new risks or vulnerabilities found.
+      - Attach the security assessment report, if there is one.
+      - Send it to all necessary parties by your documented method.
+      - Keep it with your change notice history in both forms, readable and JSON.
+    evidence: The notice in both forms, proof it was sent, and the assessment report if any.
+
+  - id: emergency-change-followup
+    title: Emergency change follow-up
+    route: event
+    trigger: reported
+    report: An emergency change was made
+    controls: []
+    owner: kernwill
+    signoff: [kernwill, elliskern]
+    complete_within_hours: 240
+    checklist:
+      - Link the incident the change was made for.
+      - Confirm the change followed your documented emergency procedures.
+      - Notify all necessary parties.
+      - Evaluate the change and send every notice it would have needed, after the fact.
+      - Plan the assessment of the change once the incident is over.
+    evidence: The incident link, the notices in both forms, and proof they were sent.
+
+  - id: change-records-check
+    title: Change records check
+    route: scheduled
+    controls: []
+    owner: kernwill
+    signoff: [kernwill, elliskern]
+    every_days: 91
+    complete_within_days: 10
+    first_due: 2027-01-25
+    checklist:
+      - The last 12 months of change notices are kept with your FedRAMP Certification Data, each in both forms, readable and JSON.
+      - Every change evaluation from the last 12 months is kept and auditable.
+      - There's at least one example evaluation for each change type (real or made up, clearly labelled).
+      - Your certification package says how FedRAMP can get these records, and how you decide what to share.
+      - Your certification package documents how you send change notices, and that's still how you send them.
+    evidence: Links to the change notice history, the evaluations, and the package text.
+
   # Event tasks: opened by the control-tasks workflow for each event, a
   # few hours after it, with the time counted from the event itself.
   # Issues name people by Okta user ID only, since this repository is
