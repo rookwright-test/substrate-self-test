@@ -212,6 +212,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh label create cmvp-warning --color FBCA04 --description "NIST CMVP readings unavailable (sc-13)" --force > /dev/null
           body="$(printf 'NIST CMVP certificates could not all be read (run %s/%s/actions/runs/%s):\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"; jq -r '.warnings[] | "- " + .' "$RUNNER_TEMP/cmvp/cmvp.json"; printf '\nWithin the 7-day grace period sc-13 is judged on the previous reading; after it, sc-13 is undetermined.\n')"
           open=$(gh issue list --label cmvp-warning --state open --json number -q '.[0].number')
           if [ -n "$open" ]; then gh issue comment "$open" --body "$body"
