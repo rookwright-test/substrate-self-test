@@ -493,11 +493,13 @@ Three fine-grained tokens, all 90 days, all expiring within days of each other. 
 
 | Token | Made by | Repository permissions | Where it goes | Expires |
 |---|---|---|---|---|
-| `substrate-collector-readonly` | `rookwright-admin` | Administration, Dependabot alerts, Environments, Metadata: Read-only | Secret `SUBSTRATE_GITHUB_TOKEN` | about 2027-03-11 |
+| `substrate-self-test collector` (created 2026-10-26, regenerated 2026-12-11) | `rookwright-admin` | Administration, Dependabot alerts, Environments, Metadata: Read-only | Secret `SUBSTRATE_GITHUB_TOKEN` | 2027-03-11 |
 | `substrate-eventbridge-issues` | `kernwill` | Issues: Read and write | `~/.substrate/github/issues-writer.token`, then the EventBridge connection (Incident issues, above) | 2027-03-11 |
 | The schedule trigger's token (id 24122568) | `kernwill` | Actions: Read and write | The trigger Worker's `GITHUB_TOKEN` secret (`npx wrangler secret put GITHUB_TOKEN` in substrate's `deploy/self-test-trigger`) | 2027-03-02 |
 
-For each one, at https://github.com/settings/personal-access-tokens/new:
+**Renew by regenerating, not by making a new token.** Open the token at https://github.com/settings/personal-access-tokens, signed in as the account that made it, and click **Regenerate token**. That keeps its resource owner, repository and permissions, which avoids both mistakes below. Copy the new value straight into where it goes, since GitHub shows it only once. If the organization asks for approval again, approve it (step 3).
+
+Only if a token is gone, make a new one at https://github.com/settings/personal-access-tokens/new:
 
 1. **Resource owner: `rookwright-test`.** It defaults to the signed-in account. A token made for the wrong owner can still read this public repository, so a read test passes, but every admin read and every write fails with 403. That happened on 2026-12-11.
 2. **Repository access:** Only select repositories, then `substrate-self-test`.
