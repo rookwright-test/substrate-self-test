@@ -487,6 +487,33 @@ rm -f "$f"
 
 The token expires; set a new one the same way before it does.
 
+## Renewing the GitHub tokens
+
+Three fine-grained tokens, all 90 days, all expiring within days of each other. Renew them together about a week before the first expiry. As of 2026-12-11, that's around 2027-02-23.
+
+| Token | Made by | Repository permissions | Where it goes | Expires |
+|---|---|---|---|---|
+| `substrate-collector-readonly` | `rookwright-admin` | Administration, Dependabot alerts, Environments, Metadata: Read-only | Secret `SUBSTRATE_GITHUB_TOKEN` | about 2027-03-11 |
+| `substrate-eventbridge-issues` | `kernwill` | Issues: Read and write | `~/.substrate/github/issues-writer.token`, then the EventBridge connection (Incident issues, above) | 2027-03-11 |
+| The schedule trigger's token (id 24122568) | `kernwill` | Actions: Read and write | The trigger Worker's `GITHUB_TOKEN` secret (`npx wrangler secret put GITHUB_TOKEN` in substrate's `deploy/self-test-trigger`) | 2027-03-02 |
+
+For each one, at https://github.com/settings/personal-access-tokens/new:
+
+1. **Resource owner: `rookwright-test`.** It defaults to the signed-in account. A token made for the wrong owner can still read this public repository, so a read test passes, but every admin read and every write fails with 403. That happened on 2026-12-11.
+2. **Repository access:** Only select repositories, then `substrate-self-test`.
+3. **Approve it as `rookwright-admin`** at https://github.com/organizations/rookwright-test/settings/personal-access-token-requests. Until it's approved, it behaves the same way as a wrong-owner token: it reads, and then gets 403. `kernwill` can't see the organization's settings pages (they return 404).
+
+**Check before relying on a token.** A read test proves nothing here, because the repository is public. For the issues token, send a create request with an empty body, which creates nothing: a 422 means it's allowed, a 403 means it isn't.
+
+```
+curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Authorization: Bearer $(cat ~/.substrate/github/issues-writer.token)" \
+  https://api.github.com/repos/rookwright-test/substrate-self-test/issues -d '{}'
+```
+
+For the collector token, start a live run. `record-admins` fails with exit code 2 if branch protection can't be read. Then run the incident drill, and close its issue with a comment.
+
+Delete each old token only after its replacement has passed.
+
 ## TLS probes
 
 `collect-tls` probes every declared component's endpoints with no
