@@ -113,7 +113,7 @@ jobs:
       unmanaged: ${{ steps.inventory.outputs.unmanaged }}
       list: ${{ steps.inventory.outputs.list }}
     env:
-      SUBSTRATE_COMMIT: 4a38381732254b373fa2250dc7920598e62c92d8
+      SUBSTRATE_COMMIT: b881a139e5c9073dcf4d06a17d2b0d76a83eda5b
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
