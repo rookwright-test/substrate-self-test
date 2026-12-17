@@ -87,8 +87,14 @@ non_privileged_use:
   # URL. No other app was opened. Okta's date moves to the next day
   # (AWS and GitHub keep theirs); the admin URL is
   # https://integrator-2677113-admin.okta.com.
+  #
+  # 2026-11-11 20:53 UTC: the same again. will+1234 signed in through the
+  # Okta Dashboard before the Admin Console, to look up the Okta apps for
+  # the yearly configuration review (#109). No other app was opened. The
+  # #122 merge's live run failed ac-6.2 on it. Okta's date moves to the
+  # next day.
   since: 2026-10-21
-  okta_since: 2026-11-03
+  okta_since: 2026-11-12
   # Okta Admin Console: administration. Okta Authenticator: setting up
   # or changing one's own sign-in methods (Okta Verify), which is
   # account security.
@@ -261,6 +267,19 @@ supported_components:
 # is known (2 days for Class C).
 vulnerability_response:
   certification_class: c
+
+# Denial-of-service protection (sc-5), as NIST SC-5 leaves it to the
+# organization: the objective, the event types, and the measures used
+# (substrate ADR 0042 decision 3). The system serves nothing to the
+# public: no-public-ingress is checked in every boundary Region over
+# every resource type AWS Config records. AWS Shield Standard also
+# applies, automatically, but substrate can't confirm it, so it isn't
+# declared here; Shield Advanced isn't bought (security plan, #122).
+denial_of_service:
+  objective: limit
+  event_types:
+    - network and request floods aimed at the system's endpoints
+  measures: [no-public-ingress]
 
 # The nightly inventory (cm-8.3, pl-9): AWS resources in AWS Config's
 # inventory but neither in Terraform state nor created by AWS. Finding
