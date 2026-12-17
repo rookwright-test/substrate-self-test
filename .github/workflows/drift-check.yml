@@ -147,8 +147,22 @@ jobs:
         run: |
           terraform init -input=false -no-color > /dev/null
           terraform show -json > "$RUNNER_TEMP/show.json"
+          states=(--state "$RUNNER_TEMP/show.json")
+          # The dashboard test install (rookwright/substrate
+          # deploy/self-test-dashboard) is its own Terraform root. While it
+          # holds resources, they are managed too. Read with its own
+          # configuration and provider versions, from substrate's source.
+          dash="$RUNNER_TEMP/substrate-src/deploy/self-test-dashboard"
+          if [ ! -d "$dash" ]; then
+            echo "substrate $SUBSTRATE_COMMIT has no deploy/self-test-dashboard"; exit 1
+          fi
+          (cd "$dash" && terraform init -input=false -no-color > /dev/null && terraform show -json > "$RUNNER_TEMP/dashboard-show.json")
+          if jq -e '[.values.root_module? // {} | .. | objects | select(.mode? == "managed")] | length > 0' "$RUNNER_TEMP/dashboard-show.json" > /dev/null; then
+            states+=(--state "$RUNNER_TEMP/dashboard-show.json")
+            echo "the dashboard test install is up: its state is read too"
+          fi
           set +e
-          "$RUNNER_TEMP/substrate" inventory --state "$RUNNER_TEMP/show.json" --regions us-east-2,us-west-2 \
+          "$RUNNER_TEMP/substrate" inventory "${states[@]}" --regions us-east-2,us-west-2 \
             --parameters substrate-parameters.yaml --out "$RUNNER_TEMP/inventory.json" > "$RUNNER_TEMP/inventory.log" 2>&1
           code=$?
           set -e

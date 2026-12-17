@@ -102,9 +102,18 @@ resource "aws_iam_role_policy_attachment" "drift_check_readonly" {
   policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
 }
 
-# ...but never data: it can read no S3 object except the state file and
-# no secret value. Generating the database password during plan (an
+# ...but never data: it can read no S3 object except the state files
+# (the self-test's, and the dashboard test install's from rookwright/
+# substrate deploy/self-test-dashboard, which the inventory also reads)
+# and no secret value. Generating the database password during plan (an
 # ephemeral value, never stored) needs GetRandomPassword.
+locals {
+  drift_check_states = [
+    "${aws_s3_bucket.tfstate.arn}/self-test/terraform.tfstate",
+    "${aws_s3_bucket.tfstate.arn}/dashboard-test/terraform.tfstate",
+  ]
+}
+
 resource "aws_iam_role_policy" "drift_check_limits" {
   name = "drift-check-limits"
   role = aws_iam_role.drift_check.id
@@ -115,7 +124,7 @@ resource "aws_iam_role_policy" "drift_check_limits" {
         Sid         = "NoObjectReadsButState"
         Effect      = "Deny"
         Action      = ["s3:GetObject", "s3:GetObjectVersion"]
-        NotResource = "${aws_s3_bucket.tfstate.arn}/self-test/terraform.tfstate"
+        NotResource = local.drift_check_states
       },
       {
         Sid      = "NoSecretValues"
@@ -127,7 +136,7 @@ resource "aws_iam_role_policy" "drift_check_limits" {
         Sid      = "ReadState"
         Effect   = "Allow"
         Action   = ["s3:GetObject"]
-        Resource = "${aws_s3_bucket.tfstate.arn}/self-test/terraform.tfstate"
+        Resource = local.drift_check_states
       },
       {
         Sid      = "EphemeralPassword"
