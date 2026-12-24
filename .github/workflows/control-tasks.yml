@@ -34,7 +34,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SUBSTRATE_COMMIT: 73a56feb6e72059097e1d130f03430aacbb51fdf
+  SUBSTRATE_COMMIT: 5cf33f03eba6e8dfc76ea983962df33fad94274e
 
 jobs:
   open-due-tasks:
