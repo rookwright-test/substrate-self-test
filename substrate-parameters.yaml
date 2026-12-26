@@ -298,6 +298,13 @@ inventory:
     - arn:aws:iam::632839731153:role/managed/AccountFullAccessRole
     - arn:aws:iam::632839731153:role/managed/AWSManagedAccountManagementAccessRole
     - arn:aws:iam::632839731153:role/managed/AWSManagedAdvancedFeaturesActivationRole
+    # Deleted with the dashboard test install on 2026-12-23 (NAT gateway
+    # gone: NatGatewayNotFound; exclusion delete-complete 19:13:25 UTC),
+    # but AWS Config never recorded either deletion, so it still lists
+    # them (incident #200). Checked again 2026-12-24. Remove both lines
+    # once Config drops them.
+    - nat-0b87ccf30267cd396
+    - vpcbpa-exclude-07cf0591d49e53c8e
 
 # Disposal after retention (si-12.3): every bucket is either disposed of
 # by S3 lifecycle expiration after the days given (retention.tf), or kept
