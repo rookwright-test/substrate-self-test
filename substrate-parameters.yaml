@@ -52,9 +52,6 @@ access:
     # The monthly incident drill: may only create GuardDuty sample
     # findings.
     - arn:aws:iam::632839731153:role/substrate-incident-drill
-    # AWS Backup's service role: takes the daily snapshots and runs the
-    # weekly restore tests (AWS's own managed backup and restore policies).
-    - arn:aws:iam::632839731153:role/substrate-backup
     # Created by AWS when the account joined Rookwright's organization:
     # console access through AWS's account-access service, and two roles
     # Rookwright's management account (537695480935) uses to manage it.
@@ -162,7 +159,10 @@ incident_drills:
 contingency_tests:
   # The weekly restore test of the database (cp-4, cp-9.1, cp-10;
   # contingency-plan.md): RTO 4 hours, RPO 24 hours, each test reviewed
-  # within 3 days.
+  # within 3 days. The database, its backups and the tests were removed
+  # on 2027-01-01 to cut cost (issue rookwright/substrate#96). The
+  # requirement stays declared, so substrate reports these controls as
+  # no longer met instead of silently dropping them.
   restore_testing_plan: substrate_self_test_weekly
   protected_resources:
     - arn:aws:rds:us-east-2:632839731153:db:substrate-self-test
@@ -181,7 +181,7 @@ transmission:
   # The AWS services the system uses, probed at
   # <service>.<region>.amazonaws.com in each declared Region for TLS
   # (sc-8.1, sc-23). Okta's org and GitHub come from the boundary.
-  aws_services: [backup, cloudtrail, config, events, guardduty, kms, logs, rds, s3, secretsmanager, securityhub, sqs, sts]
+  aws_services: [backup, cloudtrail, config, events, guardduty, kms, logs, s3, secretsmanager, sqs, sts]
   # How administrators reach the system remotely (ac-17.2): every
   # component's web console and its API, over the internet. Substrate
   # adds the consoles to the probes (AWS sign-in and each Region's
@@ -235,11 +235,11 @@ functions_review:
   max_days_between_reviews: 35
   review_within_hours: 168
   reviewers: [elliskern, kernwill]
-  # The restore validation prober reaches the database on 5432
-  # (restore_validation.tf, #84). By group name (substrate e9fe5b5), so
-  # a new rule's declaration can go in the same pull request.
-  allowed_ingress:
-    - "substrate-self-test-db-validation tcp:5432-5432 from substrate-self-test-restore-prober"
+  # None since 2027-01-01: the restore validation prober's rule to the
+  # database went with the database (issue rookwright/substrate#96).
+  # By group name (substrate e9fe5b5), so a new rule's declaration can
+  # go in the same pull request.
+  allowed_ingress: []
 
 # Audit logging failures (au-5) alert the incident alert recipients
 # through an incident issue (audit_alerts.tf): CloudTrail stopped or
@@ -327,8 +327,7 @@ disposal:
 # substrate reads each certificate's NIST page on every live run.
 crypto_modules:
   # Every KMS-backed encryption: the S3 buckets (all SSE-KMS since #67),
-  # RDS storage and its us-west-2 replica, EBS, the trail, Secrets
-  # Manager.
+  # the backup vault, EBS, the trail, Secrets Manager.
   - name: AWS Key Management Service HSM
     component: aws
     uses: [kms]

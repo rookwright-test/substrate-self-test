@@ -56,8 +56,9 @@ pull request.
 **Reviews people do.** The control register (`substrate-controls.yaml`)
 opens an issue for each recurring review when it falls due, assigned to
 its owner, every 6 hours as needed. Among them is the weekly audit log
-review: CloudTrail, the Okta System Log, GuardDuty and Security Hub's
-newly failed controls, which substrate gathers into a review packet. A
+review: CloudTrail, the Okta System Log and GuardDuty (Security Hub
+until its removal on 2027-01-01), which substrate gathers into a review
+packet. A
 review counts only when someone the register allows to sign off closes
 its issue with a comment, in time.
 

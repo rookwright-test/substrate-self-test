@@ -27,7 +27,7 @@ tasks:
     checklist:
       - Review the week's CloudTrail management events in both Regions (us-east-2, us-west-2) for unexpected principals, regions, or IAM, KMS and logging changes.
       - Review the week's Okta System Log (the archive in CloudWatch Logs, /aws/events/okta-system-log) for failed admin sign-ins, policy changes and new admin role assignments.
-      - Review GuardDuty findings and Security Hub's failed controls opened this week.
+      - Review GuardDuty findings opened this week.
       - Correlate across the three, for example an Okta admin change followed by AWS console activity from the same person.
       - Open an issue labelled incident for anything that needs follow-up.
     evidence: A comment listing what was reviewed and anything found, with links to any incident issues opened.
@@ -503,7 +503,7 @@ tasks:
     checklist:
       - Confirm the system still runs only on managed AWS, Okta and GitHub services, so isolation, memory protection, shared-resource clearing and hardware maintenance are the providers' (sc-2, sc-4, sc-39, si-16, ma-2).
       - Confirm non-privileged users can't run privileged functions in any component (ac-6.10).
-      - Confirm the second Region (us-west-2) and the providers' network redundancy still meet the contingency plan's needs (cp-7.3, cp-8, cp-8.1, cp-8.2).
+      - Confirm the providers' network redundancy still meets the contingency plan's needs, and record that the second site (us-west-2's database replica) was removed on 2027-01-01 to cut cost (cp-7.3, cp-8, cp-8.1, cp-8.2).
       - Record whether the system's DNS (rookwright.com) is signed with DNSSEC and its resolvers validate it. If not, record the plan or the accepted risk (sc-20, sc-22).
       - Check each provider's FedRAMP Marketplace status. Once every component is on an authorized offering, these controls can move to inheritance.
     evidence: A comment with what was checked.

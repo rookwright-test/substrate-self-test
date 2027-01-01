@@ -24,30 +24,17 @@ Resumption is by rebuilding, not restoring:
 3. Re-issue collector credentials.
 4. Run substrate, and confirm the result matches the last recorded run.
 
-## The database: recovery objectives and testing
+## The database (removed 2027-01-01)
 
-The database is the one component restored rather than rebuilt. Within
-the 5-day resumption above, it is recovered to a known state:
-
-- **Recovery point objective: 24 hours.** AWS Backup takes a snapshot
-  every day at 05:00 UTC and keeps it 14 days.
-- **Recovery time objective: 4 hours** from starting a restore to a
-  usable database.
-
-**Testing.** Every Saturday, AWS Backup restore testing restores the
-newest snapshot into a throwaway database with no network access, keeps
-it for an hour, and deletes it. Each test's outcome opens a GitHub issue
-labelled `contingency-test`. Within 3 days the Administrator reviews it
-and closes it with a comment saying what was checked, and, if the test
-failed or ran slow, which corrective action was started.
-
-**Validation.** Every day at 04:00 UTC, an hour before the backup, a
-Lambda function writes a timestamped canary row to the database. When a
-restore test completes, it checks the restored copy: available,
-encrypted with the source's key, the same engine and version, and
-holding the newest canary written before its recovery point. It reports
-the test to AWS Backup as successful or failed, so a restore that
-produced an unusable database can't pass.
+Until 2027-01-01 the environment had one component restored rather than
+rebuilt: a PostgreSQL database that held no data, with daily backups
+(recovery point objective 24 hours), a 4-hour recovery time objective,
+weekly restore tests and daily restore validation. It was removed, with
+its us-west-2 replica, to cut cost (issue rookwright/substrate#96).
+Everything now left is rebuilt from Terraform, not restored. The
+recovery objectives stay declared in `substrate-parameters.yaml`, so
+substrate reports the restore-testing controls as no longer met rather
+than dropping them.
 
 ## Critical assets (CP-2(8))
 
@@ -63,14 +50,13 @@ produced an unusable database can't pass.
 ## Alternate storage site accessibility (CP-6(3))
 
 The repository has two copies: GitHub, and the clone on the
-administrator's Mac. In AWS, the database's automated backups are
-replicated to us-west-2 and a read replica runs there, both encrypted
-with a us-west-2 key. The S3 buckets, including the audit bucket, are in
-us-east-2 only.
+administrator's Mac. The S3 buckets, including the audit bucket, are in
+us-east-2 only. There is no alternate storage site in AWS since the
+database's us-west-2 replica was removed on 2027-01-01.
 
 | Area-wide disruption | Accessibility problem | Mitigation |
 |---|---|---|
-| us-east-2 outage | The S3 buckets and audit records are unreachable. The database's backups and read replica in us-west-2 stay reachable. | Restore or promote the database in us-west-2 if needed. The buckets hold nothing that can't be regenerated; wait for the Region, or rebuild in us-west-2 from Terraform. |
+| us-east-2 outage | The S3 buckets and audit records are unreachable. | The buckets hold nothing that can't be regenerated; wait for the Region, or rebuild in us-west-2 from Terraform. |
 | GitHub outage | The hosted repository is unreachable | Keep working from the local clone. Changes wait for GitHub to recover, because none may bypass review. |
 | Loss of the administrator's Mac | The local clone, Terraform state and collector credentials are gone | Re-clone from GitHub. Re-issue credentials, signing in to Okta from the registered iPhone. Rebuild state as described above. |
 
@@ -78,9 +64,8 @@ us-east-2 only.
 
 Processing happens in two places: AWS us-east-2, and wherever
 substrate runs. Substrate runs in GitHub Actions after every merge to
-`main` and every 6 hours, from a pinned commit. The database's alternate
-processing site is its read replica in us-west-2, which can be promoted
-to a standalone database. The alternate processing site for substrate
+`main` and every 6 hours, from a pinned commit. The alternate
+processing site for substrate
 is the administrator's Mac, or any other machine with Go and the
 repository; it needs no special setup.
 
@@ -104,13 +89,10 @@ closing comment records the recovery.
 The tests are coordinated too. They run on separate schedules so that
 none hides another's result:
 
-- restore test: Saturdays;
-- restore validation: daily;
 - incident drill: the 1st of each month;
 - audit-failure drill: the 15th of each month.
 
-The restore test and each drill open their own GitHub issue; the daily
-validation reports through the restore test it checks. A failed test is
+Each drill opens its own GitHub issue. A failed drill is
 checked for what it means for the others before its issue is closed.
 
 ## Not covered by this plan

@@ -19,8 +19,8 @@ declared in `substrate-boundary.yaml`:
 
 | Component | What it is |
 |---|---|
-| AWS account, us-east-2 | Five S3 buckets and the other data stores listed under "Where data is stored", two KMS keys (one for the application, one for the audit logs), a multi-Region CloudTrail trail with CloudWatch Logs, an AWS Config recorder and one managed rule, Resolver DNSSEC validation on the default VPC, VPC Block Public Access blocking internet gateway traffic both ways, an encrypted EBS volume, an encrypted PostgreSQL instance that holds no data and has no network access, AWS Backup (daily, for the database), two Lambda functions that check each restore test (the restore prober and validator), EventBridge rules and an SQS dead-letter queue for incident issues, GuardDuty with malware protection, Security Hub, Inspector and Macie |
-| AWS account, us-west-2 | The database's replicated automated backups and an encrypted read replica, with their own KMS key and a security group with no rules; VPC Block Public Access as in us-east-2; GuardDuty, Security Hub, Inspector and an AWS Config recorder |
+| AWS account, us-east-2 | Five S3 buckets and the other data stores listed under "Where data is stored", two KMS keys (one for the application, one for the audit logs), a multi-Region CloudTrail trail with CloudWatch Logs, an AWS Config recorder and one managed rule, Resolver DNSSEC validation on the default VPC, VPC Block Public Access blocking internet gateway traffic both ways, an encrypted EBS volume, EventBridge rules and an SQS dead-letter queue for incident issues, GuardDuty with malware protection, Inspector and Macie. The database, its backups, its restore checks and Security Hub were removed on 2027-01-01 to cut cost (issue rookwright/substrate#96). |
+| AWS account, us-west-2 | VPC Block Public Access as in us-east-2; GuardDuty, Inspector and an AWS Config recorder. The database's read replica and replicated backups were removed on 2027-01-01. |
 | Every other AWS Region | Nothing. The organization's service control policy denies their use. |
 | Okta org | Workforce identity for the administrator and the substrate collector app |
 | GitHub repository `rookwright-test/substrate-self-test` | Infrastructure code, Kubernetes manifests, CI, and these documents |
@@ -43,15 +43,13 @@ account, and a pull request that adds or removes a data store updates it.
 | CloudTrail logs and AWS Config snapshots | S3 `substrate-self-test-audit-632839731153` | us-east-2 | 365 days; old versions 30 days |
 | CloudTrail events, for queries and alarms | CloudWatch Logs `/substrate-self-test/cloudtrail` | us-east-2 | 30 days |
 | Okta System Log archive | CloudWatch Logs `/aws/events/okta-system-log` | us-east-2 | 365 days |
-| Restore check logs | CloudWatch Logs `/aws/lambda/substrate-restore-prober` and `/aws/lambda/substrate-restore-validator` | us-east-2 | 365 days |
+| Restore check logs (the checks were removed on 2027-01-01) | CloudWatch Logs `/aws/lambda/substrate-restore-prober` and `/aws/lambda/substrate-restore-validator` | us-east-2 | 365 days |
 | Substrate's compiled run history | S3 `substrate-self-test-run-history-632839731153` | us-east-2 | 365 days; old versions 30 days |
 | Terraform state | S3 `substrate-self-test-tfstate-632839731153` (versioned) | us-east-2 | Until replaced; every version kept |
-| Database (holds no data) | RDS `substrate-self-test` | us-east-2 | Automated backups 7 days |
-| Database backups | AWS Backup vault `substrate-self-test` | us-east-2 | 14 days |
-| Database read replica and replicated backups | RDS `substrate-self-test-replica` | us-west-2 | Backups 7 days |
-| Database master password | Secrets Manager `substrate-self-test/db-master` | us-east-2 | The current value only |
+| The removed database's last backups | AWS Backup vault `substrate-self-test` | us-east-2 | 14 days, so none after about 2027-01-15; the vault is then removed |
+| The removed database's master password | Secrets Manager `substrate-self-test/db-master`, scheduled for deletion | us-east-2 | Deleted 30 days after 2027-01-01 |
 | Incident issues EventBridge couldn't open | SQS `substrate-incident-issues-dlq` | us-east-2 | 14 days |
-| A copy of each live run for Rookwright's hosted demo (review packets with IP addresses cut to /24; never the full packet) | Cloudflare R2 `rookwright-demo-runs` | Cloudflare, Eastern North America (ENAM) | 365 days (bucket lifecycle rule) |
+| A copy of the live runs up to 2027-01-01 for Rookwright's hosted demo (review packets with IP addresses cut to /24; never the full packet). No longer updated. | Cloudflare R2 `rookwright-demo-runs` | Cloudflare, Eastern North America (ENAM) | 365 days (bucket lifecycle rule) |
 
 The encrypted EBS volume is unattached and stores nothing the
 environment uses.
@@ -89,11 +87,8 @@ much of it is verified.
 **Confidentiality.**
 
 - S3 buckets block all public access and refuse non-TLS requests.
-- `app_data` and the PostgreSQL instance are encrypted with a
-  customer-managed KMS key that rotates automatically. The database's
-  master password is generated and held by AWS Secrets Manager.
-- The database has no public address and its security group allows no
-  traffic.
+- `app_data` is encrypted with a customer-managed KMS key that rotates
+  automatically.
 - Administrator sign-in to the Okta Admin Console requires
   phishing-resistant authentication (Okta FastPass) from a registered
   device.
@@ -111,8 +106,7 @@ much of it is verified.
   default-deny NetworkPolicy.
 
 **Availability.** Availability is not a requirement of this
-environment beyond what `contingency-plan.md` states. The database has
-replicated backups and a read replica in us-west-2; everything else is
+environment beyond what `contingency-plan.md` states. Everything is
 rebuilt from Terraform, not restored.
 
 **Personally identifiable information.** The environment processes no
@@ -133,7 +127,7 @@ plan first.
   it.
 - The AWS account is a member of Rookwright's own AWS organization. A
   service control policy limits it to us-east-2 (home) and us-west-2
-  (second site), with us-east-1 for global services only.
+  (second Region), with us-east-1 for global services only.
 - The administrator's Mac holds the Terraform state and the collector
   credentials. `contingency-plan.md` covers its loss.
 
