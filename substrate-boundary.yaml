@@ -33,9 +33,7 @@ components:
 # software (Linux, Git, OpenSSH...) is GitHub's to patch and isn't
 # listed.
 software:
-  - vendor: PostgreSQL   # RDS substrate-self-test and its us-west-2 replica
-  - vendor: Python       # the two Lambda functions (python3.13)
-  - vendor: HashiCorp    # Terraform and its AWS and archive providers
+  - vendor: HashiCorp    # Terraform and its AWS provider
   - vendor: Okta
   - vendor: GitHub
   - vendor: Amazon
